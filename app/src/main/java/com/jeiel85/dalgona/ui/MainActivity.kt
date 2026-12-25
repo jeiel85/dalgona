@@ -111,7 +111,8 @@ fun Board(best: Best, sound: Sounds, soundOn: Boolean, setSound: () -> Unit, sav
     val density = LocalDensity.current
 
     val c = beat.let { candy }
-    val name = SHAPES[c.shape].name; val part = c.count * 100 / N; val seconds = c.time.toInt()
+    // (What is said of the candy is taken out here, as numbers: a description that only held the candy itself would be taken for unchanged, and what is read out would stay as it was.)
+    val name = SHAPES[c.shape].name; val part = c.count * 100 / N; val seconds = c.time.toInt(); val cracks = c.cracks
     LaunchedEffect(candy) { tell?.invoke("shape ${candy.shape}") }
 
     /** The needle's point pressed at a place on the screen. */
@@ -138,7 +139,7 @@ fun Board(best: Best, sound: Sounds, soundOn: Boolean, setSound: () -> Unit, sav
         Canvas(
             Modifier.fillMaxSize()
                 .then(if (tell == null) Modifier else Modifier.onGloballyPositioned { n -> n.boundsInWindow().let { b -> Lay(b.size, top, b.height - foot).let { tell("disc ${(b.left + it.c.x).toInt()} ${(b.top + it.c.y).toInt()} ${it.r.toInt()} ${off.x.toInt()} ${off.y.toInt()}") } } })
-                .semantics { contentDescription = "달고나 $name. ${part}퍼센트 긁음, 금 ${c.cracks}번" }
+                .semantics { contentDescription = "달고나 $name. ${part}퍼센트 긁음, 금 ${cracks}번" }
                 .pointerInput(Unit) {
                     val aside = Offset(-34.dp.toPx(), -42.dp.toPx())
                     awaitEachGesture {
@@ -161,7 +162,7 @@ fun Board(best: Best, sound: Sounds, soundOn: Boolean, setSound: () -> Unit, sav
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("$name ▾", Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x1F3A2410)).clickable(onClickLabel = "모양 고르기") { sheet = "pick" }.padding(horizontal = 12.dp, vertical = 8.dp).semantics { contentDescription = "모양 $name" }, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = INK, maxLines = 1, softWrap = false)
-                Text("금 ${c.cracks}/$CRACKS", Modifier.padding(start = 12.dp).semantics { contentDescription = "금 ${c.cracks}번" }, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (c.cracks > 0) RED else INK, maxLines = 1, softWrap = false)
+                Text("금 $cracks/$CRACKS", Modifier.padding(start = 12.dp).semantics { contentDescription = "금 ${cracks}번" }, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (c.cracks > 0) RED else INK, maxLines = 1, softWrap = false)
                 Text("$part%", Modifier.padding(start = 12.dp).semantics { contentDescription = "긁은 만큼 ${part}퍼센트" }, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = INK, maxLines = 1, softWrap = false)
                 Text("${seconds}초", Modifier.weight(1f).padding(horizontal = 8.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = INK.copy(alpha = .7f), maxLines = 1, softWrap = false, textAlign = TextAlign.End)
                 Round(Icons.AutoMirrored.Outlined.HelpOutline, "놀이 방법") { sheet = "rules" }
