@@ -16,6 +16,8 @@ const val NEAR = .06f
 const val FAR = .12f
 /** What of the line is scratched about the needle's point. */
 const val REACH = .08f
+/** The needle has to be drawn this far from where it was put down before it scratches: dabbing at the line cuts nothing. */
+const val START = .04f
 /** Lengths a second: faster than this the needle skids, on the line or off it. */
 const val FAST = 1.5f
 /** So much straying or skidding (as way gone) is one crack; the third crack breaks the candy. */
@@ -56,9 +58,10 @@ val SHAPES: List<Shape> by lazy {
         // The cloth: over the top from left to right, then back along its three shallow arches; the handle hangs from the middle one and ends in a hook to the left.
         addAll(arc(0f, .05f, .58f, 180f, 360f, 40))
         fun arch(from: Float, to: Float) = (1..10).map { val s = it / 10f; Pair(from + (to - from) * s, .05f - .07f * sin(PI.toFloat() * s)) }
-        addAll(arch(.58f, .1933f)); addAll(arch(.1933f, .035f).dropLast(1)); add(Pair(.035f, .0f))
-        add(Pair(.035f, .46f)); addAll(arc(-.075f, .46f, .11f, 0f, 180f, 14)); add(Pair(-.185f, .4f)); add(Pair(-.115f, .4f)); addAll(arc(-.075f, .46f, .04f, 180f, 0f, 8))
-        add(Pair(-.035f, 0f)); addAll(arch(-.035f, -.1933f)); addAll(arch(-.1933f, -.58f))
+        addAll(arch(.58f, .1933f)); addAll(arch(.1933f, .07f).dropLast(1)); add(Pair(.07f, .0f))
+        // (The handle and its hook are wide enough that a stroke down their middle is near neither side.)
+        add(Pair(.07f, .4f)); addAll(arc(-.105f, .4f, .175f, 0f, 180f, 18)); add(Pair(-.28f, .34f)); add(Pair(-.14f, .34f)); addAll(arc(-.105f, .4f, .035f, 180f, 0f, 8))
+        add(Pair(-.07f, 0f)); addAll(arch(-.07f, -.1933f)); addAll(arch(-.1933f, -.58f))
     }
     listOf(
         Shape("동그라미", even(arc(0f, 0f, .52f, 0f, 360f, 72))),
@@ -84,6 +87,8 @@ class Candy(val shape: Int) {
     val cracks get() = marks.size
     /** Straying and skidding gone so far toward the next crack. */
     var strain = 0f; private set
+    /** How far the needle has been drawn since it was last put down. */
+    private var travel = 0f
     /** How long the needle has been at work, in seconds: the time between its presses, added up. */
     var time = 0f; private set
     val broken get() = cracks >= CRACKS
@@ -102,16 +107,17 @@ class Candy(val shape: Int) {
     }
 
     /**
-     * The needle's point pressed at a place, having come `moved` from where it was `seconds` ago (0 and 0 when it is just put down: a jump is no way gone).
+     * The needle's point pressed at a place, having come `moved` from where it was `seconds` ago; `first` when it is just put down (then both are 0: a jump is no way gone).
      * Says what it did, added up. Off the candy, or once the candy is out or broken, nothing.
      */
-    fun press(x: Float, y: Float, moved: Float, seconds: Float): Int {
+    fun press(x: Float, y: Float, moved: Float, seconds: Float, first: Boolean = false): Int {
         if (over) return 0
-        time += seconds
+        time += seconds; if (first) travel = 0f else travel += moved
         if (x * x + y * y > 1f) return 0
         val d = far(x, y); val fast = seconds > 0f && moved / seconds > FAST
         var did = 0
         if (d <= NEAR && !fast) {
+            if (travel < START) return 0
             for (i in 0 until N) if (!done[i]) { val dx = line[2 * i] - x; val dy = line[2 * i + 1] - y; if (dx * dx + dy * dy <= REACH * REACH) { done[i] = true; count++; did = did or SCRATCHED } }
             // Careful work eases what straying strained.
             strain = max(0f, strain - moved * .5f)

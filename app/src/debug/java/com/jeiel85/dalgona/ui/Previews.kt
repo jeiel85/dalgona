@@ -22,8 +22,8 @@ private fun Screen(at: () -> Candy, best: (Candy) -> String = { "" }, open: Stri
 /** A candy with so many points of its line drawn along from one on, and then so many cracks got by straying about its middle. */
 private fun worked(shape: Int, from: Int, points: Int, strays: Int = 0): Candy {
     val c = Candy(shape)
-    for (k in 0 until points) { val i = (from + k) % N; c.press(c.line[2 * i], c.line[2 * i + 1], if (k == 0) 0f else .02f, if (k == 0) 0f else .06f) }
-    repeat(strays) { n -> c.press(.03f * n, .02f * n, 0f, 0f); c.press(.03f * n + .02f, .02f * n + .03f, LIMIT, 1f) }
+    for (k in 0 until points) { val i = (from + k) % N; c.press(c.line[2 * i], c.line[2 * i + 1], if (k == 0) 0f else .02f, if (k == 0) 0f else .06f, k == 0) }
+    repeat(strays) { n -> c.press(.03f * n, .02f * n, 0f, 0f, true); c.press(.03f * n + .02f, .02f * n + .03f, LIMIT, 1f) }
     return c
 }
 private fun on(shape: Int, i: Int) = Offset(SHAPES[shape].line[2 * (i % N)], SHAPES[shape].line[2 * (i % N) + 1])

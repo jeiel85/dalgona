@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { sound.release(); super.onDestroy() }
 }
 
-private const val RULES = "달고나에 눌린 모양을 바늘로 긁어 뽑아내는 놀이예요. 화면을 누르면 손가락보다 조금 왼쪽 위에 바늘 끝이 닿아요. 눌린 선을 따라 천천히 그으면 선이 깊게 패여요.\n\n" +
+private const val RULES = "달고나에 눌린 모양을 바늘로 긁어 뽑아내는 놀이예요. 화면을 누르면 손가락보다 조금 왼쪽 위에 바늘 끝이 닿아요. 눌린 선을 따라 천천히 그으면 선이 깊게 패여요. 콕콕 찍기만 해서는 패이지 않아요.\n\n" +
     "선에서 벗어난 곳을 긁거나 너무 빨리 그으면 위의 빨간 띠가 차오르고, 다 차면 달고나에 금이 가요. 금이 세 번 가면 깨져요. 선을 따라 차분히 그으면 빨간 띠가 줄어요.\n\n" +
     "손을 떼었다가 다른 곳부터 이어 그어도 돼요. 선을 모두 긁으면 모양이 뽑혀요.\n\n" +
     "모양마다 가장 적게 금 간 횟수와, 그때 바늘을 댄 가장 짧은 시간을 적어 둬요."
@@ -115,10 +115,10 @@ fun Board(best: Best, sound: Sounds, soundOn: Boolean, setSound: () -> Unit, sav
     LaunchedEffect(candy) { tell?.invoke("shape ${candy.shape}") }
 
     /** The needle's point pressed at a place on the screen. */
-    val touch by rememberUpdatedState { lay: Lay, p: Offset, moved: Float, time: Float ->
+    val touch by rememberUpdatedState { lay: Lay, p: Offset, moved: Float, time: Float, first: Boolean ->
         if (sheet == "") {
             val q = candy; val before = q.count * 10 / N; point[0] = p.x; point[1] = p.y
-            val did = q.press((p.x - lay.c.x) / lay.r, (p.y - lay.c.y) / lay.r, moved, time); last[0] = did; drawn++
+            val did = q.press((p.x - lay.c.x) / lay.r, (p.y - lay.c.y) / lay.r, moved, time, first); last[0] = did; drawn++
             if (did and SCRATCHED != 0) { sound.scratch(); if (q.count * 10 / N != before && !q.out) tell?.invoke("done ${q.count * 10 / N * 10}") }
             if (did and CRACKED != 0) { if (did and BROKEN != 0) sound.broke() else sound.crack(); tell?.invoke("crack ${q.cracks}") } else if (did and STRAINED != 0) sound.skid()
             if (did and BROKEN != 0) tell?.invoke("broken ${q.count * 100 / N}")
@@ -143,11 +143,11 @@ fun Board(best: Best, sound: Sounds, soundOn: Boolean, setSound: () -> Unit, sav
                     val aside = Offset(-34.dp.toPx(), -42.dp.toPx())
                     awaitEachGesture {
                         val down = awaitFirstDown(); val lay = Lay(Size(size.width.toFloat(), size.height.toFloat()), edges[0], size.height - edges[1])
-                        var was = down.position + aside; var time = down.uptimeMillis; touch(lay, was, 0f, 0f)
+                        var was = down.position + aside; var time = down.uptimeMillis; touch(lay, was, 0f, 0f, true)
                         while (true) {
                             val e = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                             if (!e.pressed) break
-                            val to = e.position + aside; touch(lay, to, (to - was).getDistance() / lay.r, (e.uptimeMillis - time) / 1000f); was = to; time = e.uptimeMillis; e.consume()
+                            val to = e.position + aside; touch(lay, to, (to - was).getDistance() / lay.r, (e.uptimeMillis - time) / 1000f, false); was = to; time = e.uptimeMillis; e.consume()
                         }
                         lift()
                     }

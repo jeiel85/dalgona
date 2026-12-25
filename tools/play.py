@@ -130,6 +130,10 @@ t = time.time(); tap(find("모양 세모")); check(lambda: (board() or {}).get("
 check(lambda: (lambda s: s is not None and s["shape"] == "동그라미" and s["panel"] is None)(board()), "and lies there")
 t = time.time(); tap(find("모양 동그라미")); check(lambda: (board() or {}).get("panel") == "pick", "the shapes open again"); tap(find("세모 고르기")); check(log.wait("shape", 4, t) == ["shape", "1"], "the triangle is chosen again")
 
+# Dabbing at the line cuts nothing.
+t = time.time()
+for k in range(4): tap(finger(TRIANGLE[0][0] + (TRIANGLE[1][0] - TRIANGLE[0][0]) * k / 4, TRIANGLE[0][1] + (TRIANGLE[1][1] - TRIANGLE[0][1]) * k / 4))
+check((board() or {}).get("part") == 0 and not log.said("done", t), "dabbing at the line cuts nothing")
 # The triangle: one side, the needle lifted, then the other two. Out without a crack.
 t0 = time.time(); side(0); check(lambda: (lambda s: s is not None and 25 <= s["part"] <= 42 and s["cracks"] == 0)(board()), f"one side drawn is about a third cut: {(board() or {}).get('part')}")
 check(log.said("done", t0) and not log.said("crack", t0) and not named(HINT, starts=True), f"told as it is cut, and the hint is gone: {log.said('done', t0)}"); shot("4-one-side")
@@ -144,7 +148,7 @@ t = time.time(); tap(find("다음 모양", g["xml"], starts=True)); check(log.wa
 t0 = time.time()
 for n in range(8):
     if log.said("broken", t0): break
-    draw((-.45, .05 * (n % 3)), (.45, -.05 * (n % 3)), 120); log.take(.4)
+    draw((-.45, .05 * (n % 3)), (.45, -.05 * (n % 3)), 250); log.take(.4)  # (a quarter of a second for nine tenths of the radius: well over the skidding speed, and long enough for the emulator to tell of the way between)
 cracks = [w[1] for w in log.said("crack", t0)]; check(cracks == ["1", "2", "3"] and len(log.said("broken", t0)) == 1 and not log.said("out", t0), f"three cracks, and it is broken: {cracks}")
 check(lambda: (board() or {}).get("panel") == "broken", "and says so"); g = board(); shot("6-broken"); check(g["cracks"] == CRACKS and named("깨졌어요", g["xml"]) and saved() == f"1;-;0,{T};-;-;-;-", "three cracks shown, and nothing new written down")
 t = time.time(); draw((0, -.3), (.2, -.1), 900); time.sleep(.5); check(not [w for w in HAPPENED if log.said(w, t)], "broken, the needle does nothing more")
@@ -165,7 +169,7 @@ sh("settings put system font_scale 1.0"); time.sleep(1); start(); log.take(); BO
 # The release build says nothing to the log: it opens on the first shape, and a short stroke along the top of the circle cuts some of it, as the screen tells.
 adb("uninstall", PKG); adb("install", "-r", RELEASE); PKG = "com.jeiel85.dalgona"
 sh("input keyevent 3"); time.sleep(.6); sh(f"am start -W -n {PKG}/com.jeiel85.dalgona.ui.MainActivity"); check(lambda: (lambda s: s is not None and s["shape"] == "동그라미" and s["part"] == 0)(board()), "the release build opens on the circle", 30)
-log.box = BOX; t = time.time(); draw((-.1, -ROUND), (.1, -ROUND), 700); check(lambda: (lambda s: s is not None and 5 <= s["part"] <= 20 and s["cracks"] == 0)(board()), "a stroke along the line cuts it in the release build", 12); shot("9-release")
+log.box = BOX; t = time.time(); draw((-.1, -ROUND), (.1, -ROUND), 700); check(lambda: (lambda s: s is not None and 8 <= s["part"] <= 20 and s["cracks"] == 0)(board()), "a stroke along the line cuts it in the release build (putting the needle down alone cuts nothing)", 12); shot("9-release")
 check(not [w for w in HAPPENED if log.said(w, t)], "the release build writes nothing to the log")
 # (Only this app's crashes: another app of the emulator may well have crashed meanwhile.)
 crashes = adb("logcat", "-b", "crash", "-d"); bad = [l for l in crashes.splitlines() if "com.jeiel85.dalgona" in l]

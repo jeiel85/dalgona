@@ -11,7 +11,7 @@ class CoreTest {
     /** The needle drawn along a shape's line from a point on, so fast (as a part of the fastest it may go). Gives all that happened, added up. */
     private fun Candy.trace(speed: Float = .5f, from: Int = 0, points: Int = N + 1): Int {
         var did = 0
-        for (k in 0 until points) { val i = (from + k) % N; val moved = if (k == 0) 0f else apart(line, i, (i + N - 1) % N); did = did or press(line[2 * i], line[2 * i + 1], moved, if (k == 0) 0f else moved / (FAST * speed)) }
+        for (k in 0 until points) { val i = (from + k) % N; val moved = if (k == 0) 0f else apart(line, i, (i + N - 1) % N); did = did or press(line[2 * i], line[2 * i + 1], moved, if (k == 0) 0f else moved / (FAST * speed), k == 0) }
         return did
     }
 
@@ -48,8 +48,11 @@ class CoreTest {
 
     @Test fun `the needle scratches only near the line and only what is about its point, and a little way off nothing happens`() {
         val c = Candy(0)
-        assertEquals(SCRATCHED, c.press(.52f + NEAR - .005f, 0f, 0f, 0f)); val first = c.count; assertTrue(first in 3..9); assertTrue(c.done[0] && c.done[1] && c.done[N - 1] && !c.done[N / 4] && !c.done[8])
-        assertEquals("the same place again scratches nothing new", 0, c.press(.52f + NEAR - .005f, 0f, 0f, 0f)); assertEquals(first, c.count)
+        // Put down, it scratches nothing yet; drawn a little way, it does. (Dabbing at the line all the way round cuts nothing.)
+        assertEquals(0, c.press(.52f + NEAR - .005f, 0f, 0f, 0f, true)); assertEquals(0, c.press(.52f + NEAR - .005f, 0f, START - .01f, 1f)); assertEquals(0, c.count)
+        assertEquals(SCRATCHED, c.press(.52f + NEAR - .005f, 0f, .02f, 1f)); val first = c.count; assertTrue(first in 3..9); assertTrue(c.done[0] && c.done[1] && c.done[N - 1] && !c.done[N / 4] && !c.done[8])
+        assertEquals("the same place again scratches nothing new", 0, c.press(.52f + NEAR - .005f, 0f, .02f, 1f)); assertEquals(first, c.count)
+        val dabbed = Candy(1); for (i in 0 until N) dabbed.press(dabbed.line[2 * i], dabbed.line[2 * i + 1], 0f, 0f, true); assertEquals(0, dabbed.count); assertEquals(0f, dabbed.time, 0f)
         // Between near and far: nothing, however far the needle goes there.
         for (off in listOf(NEAR + .005f, FAR - .005f, -(NEAR + .005f), -(FAR - .005f))) assertEquals(0, c.press(0f, .52f + off, .4f, 1f)); assertEquals(first, c.count); assertEquals(0f, c.strain, 0f); assertEquals(0, c.cracks)
     }
@@ -57,9 +60,11 @@ class CoreTest {
     @Test fun `straying from the line cracks the candy after so much way, but a jump or a needle held still costs nothing`() {
         val c = Candy(0)
         // Put down far from the line, and held there: nothing.
-        assertEquals(0, c.press(0f, 0f, 0f, 0f)); assertEquals(0, c.press(0f, 0f, 0f, .5f)); assertEquals(0f, c.strain, 0f)
+        assertEquals(0, c.press(0f, 0f, 0f, 0f, true)); assertEquals(0, c.press(0f, 0f, 0f, .5f)); assertEquals(0f, c.strain, 0f)
         // Drawn about off the line, slowly: strained, and at the limit a crack where the needle is.
         assertEquals(STRAINED, c.press(.1f, 0f, .1f, 1f)); assertEquals(STRAINED, c.press(.3f, 0f, .2f, 1f)); assertEquals(.3f, c.strain, .0001f); assertEquals(0, c.cracks)
+        // Lifted and put down far across the candy (a jump that would crack it if it were way gone), and back: nothing.
+        assertEquals(0, c.press(-.3f, .1f, 0f, 0f, true)); assertEquals(0, c.press(.3f, 0f, 0f, 0f, true)); assertEquals(.3f, c.strain, .0001f); assertEquals(0, c.cracks)
         assertEquals(STRAINED or CRACKED, c.press(.3f, .2f, .2f, 1f)); assertEquals(1, c.cracks); assertEquals(0f, c.strain, 0f); assertEquals(.3f, c.marks[0].x, 0f); assertEquals(.2f, c.marks[0].y, 0f)
         // Outside the line it is the same as inside it.
         assertEquals(STRAINED, c.press(0f, -.8f, .49f, 2f)); assertEquals(STRAINED or CRACKED, c.press(.1f, -.8f, .1f, 1f)); assertEquals(2, c.cracks)
@@ -69,19 +74,28 @@ class CoreTest {
 
     @Test fun `on the line but too fast the needle skids, nothing is scratched, and it cracks the candy like straying`() {
         val c = Candy(1); val did = c.trace(speed = 1.3f, points = 12)
-        assertEquals(0, c.count - c.done.count { it }); assertEquals("only the putting down scratched", c.count, Candy(1).also { it.press(it.line[0], it.line[1], 0f, 0f) }.count); assertTrue(did and STRAINED != 0); assertTrue(c.strain > 0f)
+        assertEquals("nothing is scratched", 0, c.count); assertFalse(c.done.any { it }); assertTrue(did and STRAINED != 0); assertEquals(0, did and SCRATCHED); assertTrue(c.strain > 0f)
         val all = c.trace(speed = 1.3f, from = 12, points = 60); assertTrue(all and CRACKED != 0); assertTrue(c.cracks >= 1)
         // Just under the fastest it may go, it scratches.
         val slow = Candy(1); slow.trace(speed = .95f, points = 40); assertTrue(slow.count >= 40); assertEquals(0f, slow.strain, 0f)
     }
 
+    @Test fun `a stroke down the middle of the umbrella's handle or round the middle of its hook scratches neither side`() {
+        val c = Candy(5); c.press(0f, .02f, 0f, 0f, true); var did = 0
+        for (k in 1..19) did = did or c.press(0f, .02f + k * .02f, .02f, .1f)
+        assertEquals(0, did); assertEquals(0, c.count); assertTrue((1..19).all { c.far(0f, .02f + it * .02f) > NEAR }); assertTrue("the hook's middle", c.far(-.105f, .505f) > NEAR && c.far(-.21f, .4f) > NEAR)
+        // Along one side of the handle only that side is cut: the other is farther off than the needle reaches.
+        val one = Candy(5); one.press(.07f, .05f, 0f, 0f, true); for (k in 1..15) one.press(.07f, .05f + k * .02f, .02f, .1f)
+        assertTrue(one.count in 12..26); assertTrue((0 until N).none { one.done[it] && one.line[2 * it] < 0f })
+    }
+
     @Test fun `careful work eases what straying strained`() {
-        val c = Candy(0); c.press(0f, 0f, 0f, 0f); c.press(.3f, 0f, .3f, 1f); assertEquals(.3f, c.strain, .0001f)
+        val c = Candy(0); c.press(0f, 0f, 0f, 0f, true); c.press(.3f, 0f, .3f, 1f); assertEquals(.3f, c.strain, .0001f)
         c.trace(points = 30); assertTrue("eased to ${c.strain}", c.strain < .1f && c.strain >= 0f); c.trace(from = 30, points = 30); assertEquals(0f, c.strain, 0f); assertEquals(0, c.cracks)
     }
 
     @Test fun `the third crack breaks the candy, and then the needle does nothing`() {
-        val c = Candy(3); c.press(0f, 0f, 0f, 0f); var did = 0
+        val c = Candy(3); c.press(0f, 0f, 0f, 0f, true); var did = 0
         for (n in 1..2) { did = c.press(.1f * (n % 2), 0f, LIMIT, 1f); assertEquals(STRAINED or CRACKED, did); assertFalse(c.broken) }
         did = c.press(0f, .1f, LIMIT, 1f); assertEquals(STRAINED or CRACKED or BROKEN, did); assertTrue(c.broken && c.over && !c.out); assertEquals(CRACKS, c.marks.size)
         assertEquals(0, c.trace()); assertEquals(0, c.count); assertEquals(CRACKS, c.cracks)
